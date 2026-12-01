@@ -19,18 +19,8 @@ def tune_hyper_parameters(
     categorical_indicator,
     final=None,
 ):
-    """
-    Tune hyper-parameters.
-
-    :args: argparse.Namespace, arguments
-    :opt_space: dict, search space
-    :train_val_data: tuple, training and validation data
-    :info: dict, information about the dataset
-    :final: "best" keeps the trial with the best validation score, "last" keeps
-        the last trial. Defaults to the TALENT_HPO_FINAL environment variable
-        (set to "last" by the legacy SRBench script), then "best".
-    :return: argparse.Namespace, arguments
-    """
+    # Both modes use the best trial's config: "best" also restores that trial's
+    # fitted model, "last" keeps the last trial's fitted model.
     final = final or os.environ.get("TALENT_HPO_FINAL", "best")
     assert final in ("best", "last")
 
@@ -223,10 +213,12 @@ def tune_hyper_parameters(
         **{"n_trials": self.n_trials},
         timeout=8 * 3600,  # 8 hours
     )
-    # restore the selected trial's fitted model together with its config:
-    # self.method is left at the last trial's fit by objective()
     if picked:
-        _, self.method, self.config = picked[final]
+        match final:
+            case "best":
+                _, self.method, self.config = picked["best"]
+            case "last":
+                _, _, self.config = picked["best"]
     print("Best Hyper-Parameters")
     print(self.config)
 
