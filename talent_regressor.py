@@ -13,7 +13,6 @@ from data_loader import (
 )
 from talent_classifier import (
     DeepClassifier,
-    SuppressPrint,
 )
 from TALENT.model.utils import get_method
 
@@ -48,19 +47,7 @@ class DeepRegressor(DeepClassifier, RegressorMixin):
 
         # Retrieve the appropriate method based on model_type
         method = get_method(self.model_type)(self, is_regression=True)
-
-        # Fit the model using the training data
-        with (
-            patch("torch.save", lambda x, y: None),
-            patch("torch.load", lambda x: {"params": None, "state_dict": None}),
-            patch("pickle.dump", lambda x, y: None),
-        ):
-            with SuppressPrint():
-                time_cost = method.fit(
-                    train_val_data, info, train=True, config=self.config
-                )
-
-        self.method = method
+        self.fit_method(method, train_val_data, info)
 
         return self
 

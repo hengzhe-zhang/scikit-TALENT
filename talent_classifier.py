@@ -1,3 +1,4 @@
+import copy
 import json
 import os
 import os.path as osp
@@ -284,16 +285,34 @@ class DeepClassifier(BaseEstimator, ClassifierMixin):
             info["task_type"] = "binclass"
         self.info = info
         method = get_method(self.model_type)(self, info["task_type"] == "regressor")
+        self.fit_method(method, train_data, info)
+        self.default_y = np.unique(y)
+
+    def fit_method(self, method, train_data, info) -> None:
+        # Checkpoints stay in memory because parallel runs share TALENT's save_path.
+        checkpoints: dict[str, dict] = {}
+
+        def save_checkpoint(checkpoint, path, *args, **kwargs) -> None:
+            checkpoints[str(path)] = copy.deepcopy(checkpoint)
 
         with (
-            patch("torch.save", lambda x, y: None),
+            patch("torch.save", save_checkpoint),
             patch("torch.load", lambda x: {"params": None, "state_dict": None}),
             patch("pickle.dump", lambda x, y: None),
         ):
             with SuppressPrint():
-                time_cost = method.fit(train_data, info, train=True, config=self.config)
+                method.fit(train_data, info, train=True, config=self.config)
+
+        # "best" predicts with the best validation epoch, as TALENT does; early stopping ends 21 epochs later.
+        # "last" keeps the final epoch, as earlier versions of this wrapper did.
+        checkpoint_mode = os.environ.get("TALENT_CHECKPOINT", "best")
+        assert checkpoint_mode in ("best", "last")
+        best_checkpoint_path = osp.join(
+            self.save_path, f"{self.evaluate_option}-{self.seed}.pth"
+        )
+        if checkpoint_mode == "best" and best_checkpoint_path in checkpoints:
+            method.model.load_state_dict(checkpoints[best_checkpoint_path]["params"])
         self.method = method
-        self.default_y = np.unique(y)
 
     def predict(self, X):
         """
