@@ -67,12 +67,12 @@ class DeepRegressor(DeepClassifier, RegressorMixin):
 
         # Make predictions
         with (
-            patch("torch.load", lambda x: {"params": None, "state_dict": None}),
+            patch("torch.load", lambda *args, **kwargs: {"params": None, "state_dict": None}),
             patch("pickle.load", lambda x: self.method.model),
             patch.object(self.method, "metric", lambda x, y, z: (tuple(), tuple())),
         ):
             if hasattr(self.method.model, "load_state_dict"):
-                with patch.object(self.method.model, "load_state_dict", lambda *args: None):
+                with patch.object(self.method.model, "load_state_dict", lambda *args, **kwargs: None):
                     prediction = self.make_prediction(test_data)
             else:
                 prediction = self.make_prediction(test_data)

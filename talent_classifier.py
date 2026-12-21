@@ -297,7 +297,7 @@ class DeepClassifier(BaseEstimator, ClassifierMixin):
 
         with (
             patch("torch.save", save_checkpoint),
-            patch("torch.load", lambda x: {"params": None, "state_dict": None}),
+            patch("torch.load", lambda *args, **kwargs: {"params": None, "state_dict": None}),
             patch("pickle.dump", lambda x, y: None),
         ):
             with SuppressPrint():
@@ -329,11 +329,11 @@ class DeepClassifier(BaseEstimator, ClassifierMixin):
         )
 
         with (
-            patch("torch.load", lambda x: {"params": None, "state_dict": None}),
+            patch("torch.load", lambda *args, **kwargs: {"params": None, "state_dict": None}),
             patch("pickle.load", lambda x: self.method.model),
             patch.object(self.method, "metric", lambda x, y, z: (tuple(), tuple())),
         ):
-            with patch_if_exist(self.method.model, "load_state_dict", lambda *args: None):
+            with patch_if_exist(self.method.model, "load_state_dict", lambda *args, **kwargs: None):
                 if self.model_type in classical_models:
                     _, _, predict_logits = self.method.predict(
                         test_data, self.info, model_name=self.evaluate_option
