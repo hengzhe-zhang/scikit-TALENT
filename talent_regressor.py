@@ -52,7 +52,7 @@ class DeepRegressor(DeepClassifier, RegressorMixin):
         # Fit the model using the training data
         with (
             patch("torch.save", lambda x, y: None),
-            patch("torch.load", lambda x: {"params": None}),
+            patch("torch.load", lambda x: {"params": None, "state_dict": None}),
             patch("pickle.dump", lambda x, y: None),
         ):
             with SuppressPrint():
@@ -80,12 +80,12 @@ class DeepRegressor(DeepClassifier, RegressorMixin):
 
         # Make predictions
         with (
-            patch("torch.load", lambda x: {"params": None}),
+            patch("torch.load", lambda x: {"params": None, "state_dict": None}),
             patch("pickle.load", lambda x: self.method.model),
             patch.object(self.method, "metric", lambda x, y, z: (tuple(), tuple())),
         ):
             if hasattr(self.method.model, "load_state_dict"):
-                with patch.object(self.method.model, "load_state_dict", lambda x: x):
+                with patch.object(self.method.model, "load_state_dict", lambda *args: None):
                     prediction = self.make_prediction(test_data)
             else:
                 prediction = self.make_prediction(test_data)

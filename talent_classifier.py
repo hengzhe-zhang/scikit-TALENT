@@ -56,6 +56,7 @@ classical_models = [
     "NaiveBayes",
     "dummy",
     "LinearRegression",
+    "xrfm",
 ]
 
 
@@ -154,8 +155,11 @@ class DeepClassifier(BaseEstimator, ClassifierMixin):
             "grande",
             "bishop",
             "tabpfn",
+            "tabm",
         ]:
             self.cat_policy = "indices"
+        if self.model_type == "xrfm":
+            self.cat_policy = "ohe"
         if self.model_type in ["tabpfn"]:
             self.normalization = "none"
         self.n_bins = n_bins if n_bins is not None else default_args.get("n_bins")
@@ -283,7 +287,7 @@ class DeepClassifier(BaseEstimator, ClassifierMixin):
 
         with (
             patch("torch.save", lambda x, y: None),
-            patch("torch.load", lambda x: {"params": None}),
+            patch("torch.load", lambda x: {"params": None, "state_dict": None}),
             patch("pickle.dump", lambda x, y: None),
         ):
             with SuppressPrint():
@@ -306,11 +310,11 @@ class DeepClassifier(BaseEstimator, ClassifierMixin):
         )
 
         with (
-            patch("torch.load", lambda x: {"params": None}),
+            patch("torch.load", lambda x: {"params": None, "state_dict": None}),
             patch("pickle.load", lambda x: self.method.model),
             patch.object(self.method, "metric", lambda x, y, z: (tuple(), tuple())),
         ):
-            with patch_if_exist(self.method.model, "load_state_dict", lambda x: x):
+            with patch_if_exist(self.method.model, "load_state_dict", lambda *args: None):
                 if self.model_type in classical_models:
                     _, _, predict_logits = self.method.predict(
                         test_data, self.info, model_name=self.evaluate_option
